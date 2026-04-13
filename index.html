@@ -1,0 +1,309 @@
+"""
+BIH WhatsApp Blast v2.0 — No pip required
+==========================================
+Opens WhatsApp Web in your browser for each contact with a pre-filled message.
+You press Send once per contact. Script waits between each one.
+
+No external packages needed — uses Python built-ins only.
+
+VIDEO_PATH: Set the path to your MP4 below. Script will open it before the blast
+            so you can manually attach it in WhatsApp Web.
+
+INSTRUCTIONS:
+  1. Open WhatsApp Web in Chrome and stay logged in before running
+  2. Run the script
+  3. For each contact a browser tab opens with the message pre-filled
+  4. Press the green Send button in WhatsApp Web, then come back to terminal
+  5. Press ENTER to move to the next contact
+
+Set FORCE_FRESH_BLAST = False after completing the blast.
+"""
+
+import webbrowser, time, urllib.parse, sys, os
+from datetime import datetime
+
+# ─── Config ───────────────────────────────────────────────────────────────────
+LANDING_URL      = "https://ipbwrnawhnnjjdnmlvaq.supabase.co/functions/v1/bih-offer"
+VIDEO_PATH       = r"C:\Users\ohutchinson\Documents\Omaro\Business\BIH\Sales & Marketing\BIH Whatsapp Blast.mp4"
+FORCE_FRESH_BLAST = True    # Set False after blast
+WAIT_SECONDS     = 5        # Seconds before opening next tab (give WhatsApp time to load)
+PAUSE_FOR_SEND   = True     # True = wait for you to press ENTER after each send
+                             # False = auto-advance (use only if you trust the timing)
+
+# ─── 181 contacts ─────────────────────────────────────────────────────────────
+CONTACTS = [
+    {"company":"National Property & Gen Ins Brokers Ltd","contact":"Jean Ramad","phone":"+18764507394","stage":"Not Sent"},
+    {"company":"Gleaner Company","contact":"Tanya Smith","phone":"+18769223400","stage":"Not Sent"},
+    {"company":"J. Wray & Nephew","contact":"Kerisa Fearon","phone":"+18766180149","stage":"Not Sent"},
+    {"company":"Port Authority Of Jamaica","contact":"Belinda Ward","phone":"+18769220290","stage":"Not Sent"},
+    {"company":"Stewarts Automotive Group","contact":"Tanya Silvera","phone":"+18769285041","stage":"Not Sent"},
+    {"company":"Jamaica Observer","contact":"Linette Reynolds-Phillips","phone":"+18769686670","stage":"Not Sent"},
+    {"company":"Norman Manley International Airport","contact":"Mike Bite","phone":"+18767554585","stage":"Not Sent"},
+    {"company":"Citrad Limited","contact":"Sharmaine Brown","phone":"+18769263350","stage":"Not Sent"},
+    {"company":"Edgechem Jamaica","contact":"Opal Buchanan","phone":"+18769373831","stage":"Not Sent"},
+    {"company":"Dhl","contact":"Marlene Virgo","phone":"+18769209848","stage":"Not Sent"},
+    {"company":"Jamaica Producers Group","contact":"Tevin Douglas","phone":"+18769263503","stage":"Not Sent"},
+    {"company":"Caribbean Cement Co.","contact":"Shantana Williams","phone":"+18769286232","stage":"Not Sent"},
+    {"company":"Ciboney Group","contact":"","phone":"+18769296198","stage":"Not Sent"},
+    {"company":"Jamaica Pegasus Hotel","contact":"","phone":"+18769263691","stage":"Not Sent"},
+    {"company":"Kingston Wharves Ltd.","contact":"Rudolf Rowe","phone":"+18766181068","stage":"Not Sent"},
+    {"company":"Massy Holdings","contact":"Darren Edghill","phone":"+18769238481","stage":"Not Sent"},
+    {"company":"Palace Amusement","contact":"Gillian Crosskill","phone":"+18769281248","stage":"Not Sent"},
+    {"company":"Productive Business Solutions","contact":"Tricia Smith","phone":"+18769265630","stage":"Not Sent"},
+    {"company":"Pulse Investments","contact":"","phone":"+18769681089","stage":"Not Sent"},
+    {"company":"Qwi Investments Ltd","contact":"","phone":"+18766569491","stage":"Not Sent"},
+    {"company":"Stanley Motta Ltd.","contact":"","phone":"+18769682529","stage":"Not Sent"},
+    {"company":"Jamaica Energy Partners","contact":"","phone":"+18769377915","stage":"Not Sent"},
+    {"company":"Seprod","contact":"Dr. Patrick Sterling","phone":"+18769221220","stage":"Not Sent"},
+    {"company":"Wisynco","contact":"Kenisha Lug","phone":"+18766335977","stage":"Not Sent"},
+    {"company":"Lasco Distributors","contact":"Cavell Satchell","phone":"+18768900118","stage":"Not Sent"},
+    {"company":"Tropical Battery","contact":"Sandra Rusell","phone":"+18769236231","stage":"Not Sent"},
+    {"company":"Kingston Property","contact":"Tatesha Robinson","phone":"+18763347454","stage":"Not Sent"},
+    {"company":"Student Loan Bureau","contact":"Shennette Ebanks","phone":"+18766194752","stage":"Not Sent"},
+    {"company":"Amg Packaging & Paper","contact":"Nicola Mceachron","phone":"+18769686672","stage":"Not Sent"},
+    {"company":"Bank Of Jamaica","contact":"Audrey Anderson","phone":"+18769220750","stage":"Not Sent"},
+    {"company":"Panjam Investment","contact":"Kimberlee Murdock","phone":"+18769294510","stage":"Not Sent"},
+    {"company":"Ssl Investments","contact":"Anna Hylton","phone":"+18763435531","stage":"Not Sent"},
+    {"company":"Mf & G Asset Management","contact":"Jameal Mcennis","phone":"+18769225860","stage":"Not Sent"},
+    {"company":"Barita Investments","contact":"Camille Loffler","phone":"+18769262681","stage":"Not Sent"},
+    {"company":"First Rock","contact":"Christopher Yeung","phone":"+18763847758","stage":"Not Sent"},
+    {"company":"Norbrook Equity","contact":"Tamika Brown-Kirby","phone":"+18769277225","stage":"Not Sent"},
+    {"company":"Lasco Financial","contact":"Nordel Leach-Murphy","phone":"+18769067473","stage":"Not Sent"},
+    {"company":"Niche Financial","contact":"Stacy Brown","phone":"+18769697008","stage":"Not Sent"},
+    {"company":"First Union","contact":"Saraleigh Pitter","phone":"+18769262669","stage":"Not Sent"},
+    {"company":"Kris & Charles","contact":"Jennifer Williams","phone":"+18769260609","stage":"Not Sent"},
+    {"company":"Cok","contact":"Bridgett Hoosang","phone":"+18769604226","stage":"Not Sent"},
+    {"company":"P.A. Benjamin","contact":"Andrea Williams","phone":"+18769228350","stage":"Not Sent"},
+    {"company":"Peak Bottling","contact":"Dennis Lawrence","phone":"+18769060577","stage":"Not Sent"},
+    {"company":"Pepsi-Cola Ja","contact":"Chantel Richards","phone":"+18767573839","stage":"Not Sent"},
+    {"company":"Red Stripe","contact":"Damion Newell","phone":"+18769239291","stage":"Not Sent"},
+    {"company":"Xsomo International Ltd","contact":"Hr Department","phone":"+18769225857","stage":"Not Sent"},
+    {"company":"Tradewinds Citrus","contact":"Bridgette Williams-Riley","phone":"+18767082155","stage":"Not Sent"},
+    {"company":"Cac 2000 Ltd.","contact":"Rene Wong","phone":"+18766569200","stage":"Not Sent"},
+    {"company":"Caribbean Freight Handlers","contact":"Beverly Rose","phone":"+18767649979","stage":"Not Sent"},
+    {"company":"Fosrich Co. Ltd.","contact":"Michelle Thame","phone":"+18769375099","stage":"Not Sent"},
+    {"company":"Derrimon Trading","contact":"Monique Cotterell","phone":"+18769374897","stage":"Not Sent"},
+    {"company":"Ironrock Insurance Co.","contact":"","phone":"+18766568000","stage":"Not Sent"},
+    {"company":"Ttech Limited","contact":"Monique Moneshe Hutchinson","phone":"+18766568448","stage":"Not Sent"},
+    {"company":"General Accident Insurance Company","contact":"Kerryann Spencer","phone":"+18769298451","stage":"Not Sent"},
+    {"company":"Edufocal Ltd","contact":"Chelsea Taylor","phone":"+18767846717","stage":"Not Sent"},
+    {"company":"Honeybun Ltd.","contact":"Sydoni Knight","phone":"+18769602630","stage":"Not Sent"},
+    {"company":"Consolidated Bakeries","contact":"Tamecia Reid","phone":"+18769241151","stage":"Not Sent"},
+    {"company":"Stationery & Office Supplies","contact":"Stephen Todd","phone":"+18769265688","stage":"Not Sent"},
+    {"company":"Spur Tree Spices","contact":"Albert Bailey","phone":"+18767585263","stage":"Not Sent"},
+    {"company":"Paramount Trading","contact":"Maxine Hutchinson","phone":"+18769239040","stage":"Not Sent"},
+    {"company":"Main Event Entertainment Group Ltd","contact":"Serina Findlay","phone":"+18769461098","stage":"Not Sent"},
+    {"company":"Lumbar Depot","contact":"","phone":"+18769775075","stage":"Not Sent"},
+    {"company":"K.L.E Group","contact":"Richardmcfarlane","phone":"+18769266509","stage":"Not Sent"},
+    {"company":"Icreate Ltd","contact":"","phone":"+18766495563","stage":"Not Sent"},
+    {"company":"Cumax","contact":"Ava Bugby-Edmond","phone":"+18764690373","stage":"Not Sent"},
+    {"company":"Isp Finance","contact":"Barndon Smith","phone":"+18769060103","stage":"Not Sent"},
+    {"company":"Jps","contact":"Ramona De Marcado","phone":"+18765513846","stage":"Not Sent"},
+    {"company":"Exim Bank","contact":"Sashana Cogle","phone":"+18766301400","stage":"Not Sent"},
+    {"company":"Gk Capital","contact":"Maureen James","phone":"+18763251933","stage":"Not Sent"},
+    {"company":"Sagicor","contact":"Roger Mckenzie","phone":"+18768618411","stage":"Not Sent"},
+    {"company":"Ncb","contact":"Kadian Kamika","phone":"+18764415948","stage":"Not Sent"},
+    {"company":"Eye Q Optical","contact":"","phone":"+18769061493","stage":"Not Sent"},
+    {"company":"Fiesta Car Rentals","contact":"","phone":"+18769260133","stage":"Not Sent"},
+    {"company":"Hawkeye Electronic Security Ltd","contact":"","phone":"+18766254295","stage":"Not Sent"},
+    {"company":"Immaculate Conception Preparatory School","contact":"","phone":"+18769252819","stage":"Not Sent"},
+    {"company":"Insurance Association Of Jamaica","contact":"Jessica Knight","phone":"+18769203385","stage":"Not Sent"},
+    {"company":"Island Radiology Ltd","contact":"Annmarie Calvert-Antoye","phone":"+18767950151","stage":"Not Sent"},
+    {"company":"Jamaica Fire Brigade","contact":"","phone":"+18769220007","stage":"Not Sent"},
+    {"company":"Kingston Industrial Agencies Limited","contact":"Philip Henriques","phone":"+18766204564","stage":"Not Sent"},
+    {"company":"Microbridge Software Associates","contact":"Paula Bartley","phone":"+18769784263","stage":"Not Sent"},
+    {"company":"Ncu Mandeville","contact":"Ms Brissett","phone":"+18769637000","stage":"Not Sent"},
+    {"company":"Port Handlers Limited","contact":"Denise Mowatt-Fogoe","phone":"+18769798124","stage":"Not Sent"},
+    {"company":"Portside Towing","contact":"","phone":"+18769481348","stage":"Not Sent"},
+    {"company":"Printwareonline","contact":"Melissa Anderson","phone":"+18766181733","stage":"Not Sent"},
+    {"company":"Select Brands Limited","contact":"Sharon Jackson","phone":"+18787583777","stage":"Not Sent"},
+    {"company":"Sol","contact":"","phone":"+18769297850","stage":"Not Sent"},
+    {"company":"Guardsman Group","contact":"","phone":"+18769276613","stage":"Not Sent"},
+    {"company":"Streamline Solutions","contact":"","phone":"+18769080317","stage":"Not Sent"},
+    {"company":"Sunlight Windows & Doors Ltd","contact":"","phone":"+18769336469","stage":"Not Sent"},
+    {"company":"Vehicles & Supplies Limited","contact":"","phone":"+18769299190","stage":"Not Sent"},
+    {"company":"Automania Company Limited","contact":"Joan Burnett","phone":"+18767583036","stage":"Not Sent"},
+    {"company":"Eagle & Whale Limited","contact":"Nordia Williams","phone":"+18769084473","stage":"Not Sent"},
+    {"company":"Vmbs","contact":"","phone":"+18767548627","stage":"Not Sent"},
+    {"company":"Maritime Authority","contact":"Michael Mcfarlane","phone":"+18769671085","stage":"Not Sent"},
+    {"company":"Holborn Health & Wellness","contact":"","phone":"+18768697153","stage":"WA Sent"},
+    {"company":"Jerome Orlando Simpson T/A Price Vault Enterprise","contact":"Jerome Orlando Simpson","phone":"+18762930611","stage":"WA Sent"},
+    {"company":"Bay Juices Limited","contact":"","phone":"+18763219215","stage":"WA Sent"},
+    {"company":"Chin's Poultry Farm","contact":"Aidon Chin","phone":"+18768876230","stage":"WA Sent"},
+    {"company":"Chin's Poultry Farm","contact":"Aidon Chin","phone":"+18767999683","stage":"Not Sent"},
+    {"company":"Toviyah Enterprises Limited T/A New Windsor Pharmacy","contact":"","phone":"+18765411917","stage":"WA Sent"},
+    {"company":"M & G Industrial Maintenance Services Ltd","contact":"Mark Green","phone":"+18768824842","stage":"WA Sent"},
+    {"company":"PWD Cooperative Credit Union Limited","contact":"Fern Graham","phone":"+18765792084","stage":"WA Sent"},
+    {"company":"Robert Morgan T/A 3MC Auto","contact":"","phone":"+18768251302","stage":"Not Sent"},
+    {"company":"George Witter","contact":"","phone":"+18764416863","stage":"WA Sent"},
+    {"company":"Tanketa Chance-Wilson T/A Turtle Island Services","contact":"Tanketa Chance-Wilson","phone":"+18768510270","stage":"WA Sent"},
+    {"company":"ONS Mini Mart & Electrical Supplies Limited","contact":"Cecil Foster","phone":"+18768193346","stage":"WA Sent"},
+    {"company":"Kaysen Mini Mart","contact":"Fabian Wright","phone":"+18769955112","stage":"WA Sent"},
+    {"company":"Dena Forbes & Errol Williams T/A Denays Wholesale","contact":"","phone":"+18763857961","stage":"WA Sent"},
+    {"company":"Maryland Farms Limited","contact":"","phone":"+18769999017","stage":"WA Sent"},
+    {"company":"Innovat Misto Limited T/A Polygenics Consulting","contact":"Roxanne Wanliss","phone":"+18763130577","stage":"WA Sent"},
+    {"company":"Lucien Banton","contact":"Lucien Banton","phone":"+18763726850","stage":"WA Sent"},
+    {"company":"Silverdene Farms Limited","contact":"","phone":"+18763839953","stage":"WA Sent"},
+    {"company":"KS Verdant Enterprises Limited","contact":"","phone":"+18768317916","stage":"WA Sent"},
+    {"company":"R T Equipment & Haulage Company Limited","contact":"","phone":"+18764225370","stage":"WA Sent"},
+    {"company":"Sheffield Palms Limited","contact":"","phone":"+18768442735","stage":"WA Sent"},
+    {"company":"South East College","contact":"Judian Wright","phone":"+18768263533","stage":"Not Sent"},
+    {"company":"KOOLTOURS LIMITED","contact":"","phone":"+18768187233","stage":"WA Sent"},
+    {"company":"Lewins & Bro Auto Parts Limited","contact":"","phone":"+18765202620","stage":"WA Sent"},
+    {"company":"Mairtrans International Logistics Limited","contact":"","phone":"+18769979559","stage":"WA Sent"},
+    {"company":"Howard Lee Fairman","contact":"","phone":"+18764345673","stage":"Not Sent"},
+    {"company":"Kenneth R. Brown","contact":"Kenneth Brown","phone":"+18768180611","stage":"WA Sent"},
+    {"company":"Leemax Trade and Investment Ltd","contact":"Kistna Lee","phone":"+18763317324","stage":"Not Sent"},
+    {"company":"Brittonearth Energy Limited","contact":"Linton Hinds","phone":"+18763619692","stage":"WA Sent"},
+    {"company":"A & E Natures Juice","contact":"Anthea Lee","phone":"+18765780502","stage":"Not Sent"},
+    {"company":"Daniel McFarlene","contact":"Daniel McFarlene","phone":"+18765349559","stage":"Not Sent"},
+    {"company":"Jhai Christian Constrictions Limited","contact":"Stacy-Ann Williams","phone":"+18763678521","stage":"Not Sent"},
+    {"company":"Rosemarie Stanley T/A Stanleys Innovative Construction","contact":"Rosemarie Stanley","phone":"+18765453756","stage":"Not Sent"},
+    {"company":"Oshane Lewis T/A Surecare Medical Centre","contact":"Jessica Robyn Whyte-Lewis","phone":"+18764556912","stage":"WA Sent"},
+    {"company":"Janus Cosmetic and Medical Spa Limited","contact":"","phone":"+18764996943","stage":"WA Sent"},
+    {"company":"Junior Ebanks","contact":"Junior Ebanks","phone":"+18763226041","stage":"Not Sent"},
+    {"company":"Clive's Transport Service Jamaica Limited","contact":"Clive Gordon","phone":"+18768697571","stage":"WA Sent"},
+    {"company":"Chocolate Dreams","contact":"Michelle Smith","phone":"+18763993027","stage":"Not Sent"},
+    {"company":"Fress Farm","contact":"Nicalos Spencer","phone":"+18765405868","stage":"WA Sent"},
+    {"company":"Green Acres Farm Ltd","contact":"Odane Thompson","phone":"+18765534910","stage":"Not Sent"},
+    {"company":"Keisha Russell T/A Keisha's Seafood","contact":"","phone":"+18765879085","stage":"WA Sent"},
+    {"company":"A Taste of the Caribbean Limited","contact":"Sonya Dunstan","phone":"+18769066727","stage":"WA Sent"},
+    {"company":"Curry House Jamaica Limited","contact":"","phone":"+18765281413","stage":"Not Sent"},
+    {"company":"Lola Spence-Harvey T/A Harvey's Mini Mart","contact":"","phone":"+18763491764","stage":"Not Sent"},
+    {"company":"Sheresa Dixon T/A Eventuality Tours","contact":"Sheresa Dixon","phone":"+18765759551","stage":"WA Sent"},
+    {"company":"Hashtag Laundromat and Cleaning Services Limited","contact":"Horace Brown","phone":"+18763845971","stage":"WA Sent"},
+    {"company":"Adene Higgins T/A Frontstep Shop","contact":"","phone":"+18764350868","stage":"WA Sent"},
+    {"company":"Carla Smith-Morris","contact":"Carla Smith-Morris","phone":"+18762508929","stage":"Not Sent"},
+    {"company":"Debbie Nicole Thompson t/a D & L Ventures","contact":"","phone":"+18763681921","stage":"Not Sent"},
+    {"company":"Tracia-Gay Kennedy-Dixon","contact":"Tracia Gay Kennedy-Dixon","phone":"+18763137519","stage":"WA Sent"},
+    {"company":"Joseph Rupert Smith T/A Aunt Delcie Spices","contact":"Joseph Smith","phone":"+18763345696","stage":"WA Sent"},
+    {"company":"Privysi Ltd","contact":"Nigel Gordon","phone":"+18762986861","stage":"Not Sent"},
+    {"company":"Blessed Loans Limited","contact":"Nadine Haye","phone":"+18768913727","stage":"WA Sent"},
+    {"company":"MAMB Distributors","contact":"Melody Bedward","phone":"+18763313836","stage":"Not Sent"},
+    {"company":"WigBakery","contact":"Peta-Ann Townsend","phone":"+18765351228","stage":"Not Sent"},
+    {"company":"Maxine Mignott","contact":"Maxine Mignott","phone":"+18769862477","stage":"Not Sent"},
+    {"company":"HDRN Consulting","contact":"Deniese Morris","phone":"+18765433799","stage":"Not Sent"},
+    {"company":"P & D Williams Heavy Equipment Limited","contact":"","phone":"+18768353636","stage":"WA Sent"},
+    {"company":"Hugh Taylor T/A Bogue Hill Dairies","contact":"","phone":"+18769954460","stage":"WA Sent"},
+    {"company":"Mclish Food","contact":"","phone":"+18769194150","stage":"WA Sent"},
+    {"company":"Velloy Video Production Ltd","contact":"Lloyd Walford","phone":"+18764076825","stage":"Not Sent"},
+    {"company":"Garden Gold Cosmetics","contact":"Sadra Lindsay","phone":"+18763449059","stage":"WA Sent"},
+    {"company":"Gapridge Enterprises Limited","contact":"Neville Evans","phone":"+18764306762","stage":"Not Sent"},
+    {"company":"Shavaughn Mowatt","contact":"Shavaughn Mowatt","phone":"+18763352649","stage":"Not Sent"},
+    {"company":"Robert Black","contact":"","phone":"+18763569125","stage":"WA Sent"},
+    {"company":"Classic by Tag","contact":"Tara Gayle","phone":"+18762107273","stage":"WA Sent"},
+    {"company":"Dr. Patrick O. Roberts","contact":"Morissa McCreavy-Roberts","phone":"+18763837198","stage":"WA Sent"},
+    {"company":"Enrvate Limited","contact":"Steven Marston","phone":"+18763811101","stage":"Not Sent"},
+    {"company":"Everbrook Limited","contact":"Francene Gayle","phone":"+18764712994","stage":"Not Sent"},
+    {"company":"I-Kare Dialysis Limited","contact":"Dr. Ivan Williams","phone":"+18768775999","stage":"WA Sent"},
+    {"company":"POA Technology","contact":"Shanae Hayden","phone":"+18764651496","stage":"WA Sent"},
+    {"company":"STWTravels","contact":"Stephanie Williamson","phone":"+18768381184","stage":"WA Sent"},
+    {"company":"Sandycraft and jewelry","contact":"Roxanne Marsh","phone":"+18763203860","stage":"Not Sent"},
+    {"company":"Shopping Plug Ltd.","contact":"Abigail Lloyd","phone":"+18763763373","stage":"WA Sent"},
+    {"company":"Sky Crops Ltd","contact":"Garnett Hariss","phone":"+18764245263","stage":"Not Sent"},
+    {"company":"Technology And Print Solutions","contact":"Garvin Green","phone":"+18764375025","stage":"WA Sent"},
+    {"company":"Toshmart Ltd.","contact":"Devin Mcintosh","phone":"+18763381577","stage":"WA Sent"},
+    {"company":"Chrispal Medical Center","contact":"Karyna Davis-Irons","phone":"+18769269018","stage":"WA Sent"},
+    {"company":"Detritus Disposal and Recycling","contact":"Shamar Stephens","phone":"+18763557646","stage":"WA Sent"},
+    {"company":"New Horizons Pharmacy Limited","contact":"Tyrone Smith","phone":"+18763219085","stage":"WA Sent"},
+    {"company":"Donshades Auto Paints Limited","contact":"Donovan George Stewart","phone":"+18769008876","stage":"WA Sent"},
+    {"company":"NAJ & Health Services Cooperative Credit Union","contact":"Desreen Marquis","phone":"+18768963278","stage":"WA Sent"},
+    {"company":"Richmond Holdings Limited","contact":"Donovan Tullouch","phone":"+19176627299","stage":"WA Sent"},
+    {"company":"Weathershield Limited","contact":"Glen Vernon","phone":"+18767330490","stage":"WA Sent"},
+    {"company":"A + Auto Parts & Accessories Limited","contact":"Alfloyd Morgan","phone":"+18762160200","stage":"WA Sent"},
+    {"company":"Kenneth Reid T/A K & D Transport","contact":"","phone":"+18763633390","stage":"Not Sent"},
+    {"company":"Legassi Manufacturing & Distribution Limited","contact":"","phone":"+16479817216","stage":"Not Sent"}
+]
+
+
+def build_message(contact, company):
+    first = contact.split()[0] if contact.strip() else ""
+    greeting = f"Hi {first}," if first else "Good day,"
+    return f"""{greeting}
+
+I'm *Omaro* from *Business Intelligence Holdings (BIH)* — a Jamaican AI & data intelligence firm.
+
+We help organisations like *{company}* to:
+✅ Cut reporting cycles by up to 70%
+✅ Deploy AI Agent Automation
+✅ Build a governed Data Warehouse
+✅ Achieve 100% Audit Readiness
+
+Built for the Caribbean. Results in weeks.
+
+See what we do 👇
+https://ipbwrnawhnnjjdnmlvaq.supabase.co/functions/v1/bih-offer
+
+Can we schedule a quick 20-minute call?
+📧 info@bihja.com
+🌐 www.bihja.com
+📞 (876) 598-2441
+
+*Business Intelligence Holdings — Built for the Caribbean.*"""
+
+
+def wa_link(phone, message):
+    encoded = urllib.parse.quote(message)
+    clean = phone.replace("+", "").replace(" ", "")
+    return f"https://web.whatsapp.com/send?phone={clean}&text={encoded}"
+
+
+def should_send(c):
+    if not c.get("phone"): return False
+    if FORCE_FRESH_BLAST: return True
+    return c.get("stage", "").lower() not in ["wa sent", "not interested", "call booked"]
+
+
+def main():
+    print("=" * 60)
+    print(f"BIH WhatsApp Blast v2.0  ·  {datetime.today().strftime('%Y-%m-%d')}")
+    print("=" * 60)
+    print(f"Total contacts: {len(CONTACTS)}")
+
+    to_send = [c for c in CONTACTS if should_send(c)]
+    skipped = len(CONTACTS) - len(to_send)
+    print(f"To send: {len(to_send)} | Skipped: {skipped}")
+    print()
+
+    # Show video path
+    if os.path.exists(VIDEO_PATH):
+        print(f"✓ Video found: {VIDEO_PATH}")
+        print("  TIP: Attach the video manually in each WhatsApp Web tab before sending.")
+    else:
+        print(f"✗ Video not found at: {VIDEO_PATH}")
+        print("  Sending text + link only.")
+    print()
+
+    input("Press ENTER when WhatsApp Web is open and logged in to start the blast...")
+    print()
+
+    sent = 0
+    for i, c in enumerate(to_send, 1):
+        company = c["company"] or "your organisation"
+        contact = c["contact"] or ""
+        phone   = c["phone"]
+
+        msg  = build_message(contact, company)
+        link = wa_link(phone, msg)
+
+        print(f"[{i}/{len(to_send)}] {company} → {phone}")
+        print(f"  Opening WhatsApp Web...")
+
+        webbrowser.open(link)
+        time.sleep(WAIT_SECONDS)
+
+        if PAUSE_FOR_SEND:
+            input(f"  Press ENTER after sending to {company} to continue...")
+        
+        c["stage"] = "WA Sent"
+        sent += 1
+        print()
+
+    print("=" * 60)
+    print(f"Done  ·  Sent: {sent}")
+    print("Set FORCE_FRESH_BLAST = False for next run.")
+    print("=" * 60)
+
+
+if __name__ == "__main__":
+    main()
